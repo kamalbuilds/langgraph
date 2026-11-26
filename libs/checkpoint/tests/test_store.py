@@ -659,6 +659,22 @@ def test_search_and_listing_keep_empty_prefixes_and_wildcards() -> None:
     ]
 
 
+def test_search_range_filters_on_strings() -> None:
+    store = InMemoryStore()
+    store.put(("ns",), "late", {"dt": "2025-01-10"})
+    store.put(("ns",), "mid", {"dt": "2025-01-05"})
+    store.put(("ns",), "early", {"dt": "2025-01-02"})
+
+    def keys(op: str) -> list[str]:
+        items = store.search(("ns",), filter={"dt": {op: "2025-01-05"}})
+        return sorted(item.key for item in items)
+
+    assert keys("$gt") == ["late"]
+    assert keys("$gte") == ["late", "mid"]
+    assert keys("$lt") == ["early"]
+    assert keys("$lte") == ["early", "mid"]
+
+
 @pytest.mark.parametrize("batched", [False, True])
 async def test_async_search_and_listing_keep_empty_prefixes_and_wildcards(
     batched: bool,

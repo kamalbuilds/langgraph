@@ -583,18 +583,29 @@ def _compare_values(item_value: Any, filter_value: Any) -> bool:
         return item_value == filter_value
 
 
+def _ordered(value: Any, op_value: Any) -> tuple[Any, Any]:
+    """Order two strings lexicographically and anything else numerically."""
+    if isinstance(value, str) and isinstance(op_value, str):
+        return value, op_value
+    return float(value), float(op_value)
+
+
 def _apply_operator(value: Any, operator: str, op_value: Any) -> bool:
     """Apply a comparison operator, matching PostgreSQL's JSONB behavior."""
     if operator == "$eq":
         return value == op_value
     elif operator == "$gt":
-        return float(value) > float(op_value)
+        left, right = _ordered(value, op_value)
+        return left > right
     elif operator == "$gte":
-        return float(value) >= float(op_value)
+        left, right = _ordered(value, op_value)
+        return left >= right
     elif operator == "$lt":
-        return float(value) < float(op_value)
+        left, right = _ordered(value, op_value)
+        return left < right
     elif operator == "$lte":
-        return float(value) <= float(op_value)
+        left, right = _ordered(value, op_value)
+        return left <= right
     elif operator == "$ne":
         return value != op_value
     else:
