@@ -52,6 +52,8 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
+_ORDER_SQL_OPS = {"$gt": ">", "$gte": ">=", "$lt": "<", "$lte": "<="}
+
 
 class Migration(NamedTuple):
     """A database migration with optional conditions and parameters."""
@@ -651,14 +653,17 @@ class BasePostgresStore(Generic[C]):
         """Helper to generate filter conditions."""
         if op == "$eq":
             return "value->%s = %s::jsonb", [key, json.dumps(value)]
-        elif op == "$gt":
-            return "value->>%s > %s", [key, str(value)]
-        elif op == "$gte":
-            return "value->>%s >= %s", [key, str(value)]
-        elif op == "$lt":
-            return "value->>%s < %s", [key, str(value)]
-        elif op == "$lte":
-            return "value->>%s <= %s", [key, str(value)]
+        elif op in _ORDER_SQL_OPS:
+            sql_op = _ORDER_SQL_OPS[op]
+            if isinstance(value, (int, float)) and not isinstance(value, bool):
+                # Compare numerically, and only against numeric JSON values so
+                # non-numeric rows neither match nor fail the cast.
+                return (
+                    "CASE WHEN jsonb_typeof(value->%s) = 'number' "
+                    f"THEN (value->>%s)::numeric {sql_op} %s::numeric END",
+                    [key, key, str(value)],
+                )
+            return f"value->>%s {sql_op} %s", [key, str(value)]
         elif op == "$ne":
             return "value->%s != %s::jsonb", [key, json.dumps(value)]
         else:

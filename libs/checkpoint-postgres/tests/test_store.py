@@ -477,6 +477,30 @@ def test_list_namespaces_segment_boundary(store) -> None:
     }
 
 
+def test_search_numeric_range_filters(store) -> None:
+    ns = ("numbers",)
+    for key, value in {
+        "neg_ten": -10,
+        "neg_two": -2,
+        "two": 2,
+        "nine": 9,
+        "ten": 10,
+        "frac": 2.5,
+        "text": "abc",
+    }.items():
+        store.put(ns, key, {"v": value})
+
+    def keys(op: str, bound: float) -> list[str]:
+        items = store.search(ns, filter={"v": {op: bound}})
+        return sorted(item.key for item in items)
+
+    assert keys("$lt", -5) == ["neg_ten"]
+    assert keys("$lte", -2) == ["neg_ten", "neg_two"]
+    assert keys("$gt", 9) == ["ten"]
+    assert keys("$gte", 9) == ["nine", "ten"]
+    assert keys("$gt", 2) == ["frac", "nine", "ten"]
+
+
 def test_search(store) -> None:
     # Create test data
     test_data = [
